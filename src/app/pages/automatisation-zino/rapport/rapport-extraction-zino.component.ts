@@ -26,6 +26,12 @@ export class RapportExtractionZinoComponent implements OnInit {
 
   rapport: RapportExtractionResponse | null = null;
   fichiers: RapportFichierDto[] = [];
+  // Pagination (côté serveur) de la synthèse par fichier
+  loadingFichiers = false;
+  fichiersPageCourante = 0;
+  fichiersTotalPages = 0;
+  fichiersTotalItems = 0;
+  fichiersTaillePage = environment.pageSize || 10;
   factures: RapportFactureDto[] = [];
 
   loadingFactures = false;
@@ -96,7 +102,6 @@ export class RapportExtractionZinoComponent implements OnInit {
     this.rapportService.getRapport(this.buildRequest()).subscribe({
       next: (response) => {
         this.rapport = response.data;
-        this.fichiers = response.data?.fichiers || [];
         this.loading = false;
       },
       error: (error) => {
@@ -104,10 +109,10 @@ export class RapportExtractionZinoComponent implements OnInit {
         this.errorMessage = 'Erreur lors du chargement du rapport. Vérifiez votre connexion ou les paramètres.';
         console.error('Erreur API rapport extraction Zino:', error);
         this.rapport = null;
-        this.fichiers = [];
       }
     });
 
+    this.chargerFichiers(0);
     this.chargerFactures(0);
   }
 
@@ -135,6 +140,40 @@ export class RapportExtractionZinoComponent implements OnInit {
         this.totalItems = 0;
       }
     });
+  }
+
+  private chargerFichiers(page: number): void {
+    if (this.filtresForm.invalid) { return; }
+
+    this.loadingFichiers = true;
+
+    this.rapportService.getFichiersPagines(this.buildRequest(), page, this.fichiersTaillePage).subscribe({
+      next: (response) => {
+        this.fichiers = response.data || [];
+        this.fichiersPageCourante = response.current_page || 0;
+        this.fichiersTotalPages = response.total_pages || 0;
+        this.fichiersTotalItems = response.total_items || 0;
+        this.fichiersTaillePage = response.page_size || this.fichiersTaillePage;
+        this.loadingFichiers = false;
+      },
+      error: (error) => {
+        this.loadingFichiers = false;
+        this.errorMessage = 'Erreur lors du chargement de la synthèse par fichier.';
+        console.error('Erreur API fichiers rapport extraction Zino:', error);
+        this.fichiers = [];
+        this.fichiersPageCourante = 0;
+        this.fichiersTotalPages = 0;
+        this.fichiersTotalItems = 0;
+      }
+    });
+  }
+
+  changerPageFichiers(sens: 'prev' | 'next'): void {
+    if (sens === 'prev' && this.fichiersPageCourante > 0) {
+      this.chargerFichiers(this.fichiersPageCourante - 1);
+    } else if (sens === 'next' && this.fichiersPageCourante + 1 < this.fichiersTotalPages) {
+      this.chargerFichiers(this.fichiersPageCourante + 1);
+    }
   }
 
   changePage(newPage: number | string): void {

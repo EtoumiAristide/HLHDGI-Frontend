@@ -13,6 +13,7 @@ export interface RapportFichierDto {
   dernierMessageErreur: string;
   nombreTickets: number;
   nombreFacturesEnvoyees: number;
+  nombreAvoirsEnvoyes?: number;
 }
 
 export interface RapportFactureDto {
@@ -53,6 +54,16 @@ export interface RapportFacturesPageResponse {
   status: boolean;
 }
 
+export interface RapportFichiersPageResponse {
+  data: RapportFichierDto[];
+  total_pages: number;
+  total_items: number;
+  current_page: number;
+  page_size: number;
+  message: string;
+  status: boolean;
+}
+
 export interface RapportExtractionRequest {
   dateDebut: string;
   dateFin: string;
@@ -66,8 +77,24 @@ export class RapportExtractionZinoService {
 
   constructor(private apiRequestService: ApiRequestService) { }
 
+  /** Totaux du rapport ; la synthèse par fichier est chargée page par page (getFichiersPagines). */
   getRapport(request: RapportExtractionRequest): Observable<{ data: RapportExtractionResponse; message: string; status: boolean }> {
-    return this.apiRequestService.post({ endpoint: url_path.RAPPORT_EXTRACTION_ZINO_EP, data: JSON.stringify(request) });
+    return this.apiRequestService.post({
+      endpoint: url_path.RAPPORT_EXTRACTION_ZINO_EP + '?avecFichiers=false',
+      data: JSON.stringify(request)
+    });
+  }
+
+  getFichiersPagines(
+    request: RapportExtractionRequest,
+    page: number,
+    size: number
+  ): Observable<RapportFichiersPageResponse> {
+    return this.apiRequestService.postPaginate({
+      endpoint: url_path.RAPPORT_EXTRACTION_ZINO_EP + '/fichiers',
+      data: JSON.stringify(request),
+      paginationData: { page, size, sortBy: 'dateCreation', direction: 'DESC' }
+    });
   }
 
   getFacturesPaginees(
