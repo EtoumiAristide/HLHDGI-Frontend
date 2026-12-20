@@ -35,6 +35,19 @@ export class RapportExtractionZinoComponent implements OnInit {
   factures: RapportFactureDto[] = [];
 
   loadingFactures = false;
+
+  // Formulaire de filtre et de tri du détail des factures (appliqué côté serveur)
+  facturesFiltreForm: FormGroup;
+  champsTriFactures = [
+    { id: 'dateCreation', label: "Date d'envoi" },
+    { id: 'dateFacture', label: 'Date de facture' },
+    { id: 'codeEtablissement', label: 'Code établissement' },
+    { id: 'numTicket', label: 'N° ticket' },
+    { id: 'reference', label: 'Référence FNE' },
+    { id: 'nomClient', label: 'Client' },
+    { id: 'modePaiement', label: 'Mode de paiement' },
+    { id: 'automatisationFileName', label: 'Fichier source' },
+  ];
   currentPage = 0;
   totalPages = 0;
   totalItems = 0;
@@ -47,6 +60,7 @@ export class RapportExtractionZinoComponent implements OnInit {
     { id: 'PENDING', label: 'En attente' },
     { id: 'SENT', label: 'Envoyé avec succès' },
     { id: 'ERROR', label: 'En erreur' },
+    { id: 'RELANCE', label: 'Relancé avec succès' },
     { id: 'ECHEC_DEFINITIF', label: 'Échec définitif' },
   ];
 
@@ -56,6 +70,17 @@ export class RapportExtractionZinoComponent implements OnInit {
   ) {
     const now = new Date();
     const firstDay = new Date(now.getFullYear(), now.getMonth(), 1);
+
+    this.facturesFiltreForm = this.fb.group({
+      codeEtablissement: [''],
+      numTicket: [null],
+      referenceFNE: [''],
+      nomClient: [''],
+      typeFacture: [''],
+      nomFichierSource: [''],
+      sortBy: ['dateCreation'],
+      sortDirection: ['DESC'],
+    });
 
     this.filtresForm = this.fb.group({
       dateDebut: [this.toDateInputValue(firstDay), Validators.required],
@@ -103,6 +128,7 @@ export class RapportExtractionZinoComponent implements OnInit {
       next: (response) => {
         this.rapport = response.data;
         this.loading = false;
+        this.rafraichirTicketsEnErreur();
       },
       error: (error) => {
         this.loading = false;
@@ -116,12 +142,57 @@ export class RapportExtractionZinoComponent implements OnInit {
     this.chargerFactures(0);
   }
 
+  /** Requête du détail des factures : période du rapport + filtres du formulaire dédié. */
+  /** Le nombre de tickets en erreur est calculé en arrière-plan : on le relit quelques secondes plus tard s'il manque. */
+  private rafraichirTicketsEnErreur(tentative = 0): void {
+    if (!this.rapport || this.rapport.totaux.nombreTicketsEnErreur != null || tentative >= 6) { return; }
+    setTimeout(() => {
+      this.rapportService.getRapport(this.buildRequest()).subscribe({
+        next: (response) => {
+          if (this.rapport && response.data?.totaux?.nombreTicketsEnErreur != null) {
+            this.rapport.totaux.nombreTicketsEnErreur = response.data.totaux.nombreTicketsEnErreur;
+          } else {
+            this.rafraichirTicketsEnErreur(tentative + 1);
+          }
+        },
+        error: () => { /* silencieux : la carte garde « … » */ }
+      });
+    }, 4000);
+  }
+
+  private buildRequestFactures() {
+    const f = this.facturesFiltreForm.value;
+    const texte = (v: any) => (typeof v === 'string' && v.trim() ? v.trim() : null);
+    return {
+      ...this.buildRequest(),
+      codeEtablissement: texte(f.codeEtablissement),
+      numTicket: f.numTicket !== null && f.numTicket !== '' && !isNaN(Number(f.numTicket)) ? Number(f.numTicket) : null,
+      referenceFNE: texte(f.referenceFNE),
+      nomClient: texte(f.nomClient),
+      typeFacture: texte(f.typeFacture),
+      nomFichierSource: texte(f.nomFichierSource),
+    };
+  }
+
+  filtrerFactures(): void {
+    this.chargerFactures(0);
+  }
+
+  reinitialiserFiltresFactures(): void {
+    this.facturesFiltreForm.reset({
+      codeEtablissement: '', numTicket: null, referenceFNE: '', nomClient: '',
+      typeFacture: '', nomFichierSource: '', sortBy: 'dateCreation', sortDirection: 'DESC',
+    });
+    this.chargerFactures(0);
+  }
+
   private chargerFactures(page: number): void {
     if (this.filtresForm.invalid) { return; }
 
     this.loadingFactures = true;
+    const f = this.facturesFiltreForm.value;
 
-    this.rapportService.getFacturesPaginees(this.buildRequest(), page, this.pageSize).subscribe({
+    this.rapportService.getFacturesPaginees(this.buildRequestFactures(), page, this.pageSize, f.sortBy || 'dateCreation', f.sortDirection || 'DESC').subscribe({
       next: (response) => {
         this.factures = response.data || [];
         this.currentPage = response.current_page || 0;
@@ -192,6 +263,7 @@ export class RapportExtractionZinoComponent implements OnInit {
     switch (statut) {
       case 'SENT': return 'badge bg-success';
       case 'ERROR': return 'badge bg-danger';
+      case 'RELANCE': return 'badge bg-info text-dark';
       case 'ECHEC_DEFINITIF': return 'badge bg-dark';
       case 'PENDING': return 'badge bg-warning text-dark';
       default: return 'badge bg-secondary';
@@ -225,6 +297,22 @@ export class RapportExtractionZinoComponent implements OnInit {
         this.loadingExport = false;
         this.errorMessage = "Erreur lors de l'export Excel.";
         console.error('Erreur export excel rapport zino:', error);
+      }
+    });
+  }
+
+  exportTicketsEnErreur(): void {
+    if (this.filtresForm.invalid) { return; }
+    this.loadingExport = true;
+    this.rapportService.exportTicketsEnErreur(this.buildRequest()).subscribe({
+      next: (blob) => {
+        this.telechargerBlob(blob, `tickets_en_erreur_zino_${this.suffixeFichier()}.xlsx`);
+        this.loadingExport = false;
+      },
+      error: (error) => {
+        this.loadingExport = false;
+        this.errorMessage = "Erreur lors de l'export des tickets en erreur.";
+        console.error('Erreur export tickets en erreur zino:', error);
       }
     });
   }

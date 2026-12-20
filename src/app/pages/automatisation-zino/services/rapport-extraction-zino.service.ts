@@ -26,6 +26,8 @@ export interface RapportFactureDto {
   montant: number;
   statutFNE: string;
   nomFichierSource: string;
+  codeEtablissement?: string;
+  numTicket?: number;
 }
 
 export interface RapportExtractionTotaux {
@@ -33,6 +35,8 @@ export interface RapportExtractionTotaux {
   nombreFichiersSucces: number;
   nombreFichiersErreur: number;
   nombreFichiersEnAttente: number;
+  nombreFichiersRelances?: number;
+  nombreTicketsEnErreur?: number | null;
   nombreTicketsExtraits: number;
   nombreFacturesEnvoyees: number;
 }
@@ -68,6 +72,13 @@ export interface RapportExtractionRequest {
   dateDebut: string;
   dateFin: string;
   statut?: string | null;
+  // Filtres optionnels du détail des factures
+  codeEtablissement?: string | null;
+  numTicket?: number | null;
+  referenceFNE?: string | null;
+  nomClient?: string | null;
+  typeFacture?: string | null;
+  nomFichierSource?: string | null;
 }
 
 @Injectable({
@@ -113,6 +124,10 @@ export class RapportExtractionZinoService {
 
   exportExcel(request: RapportExtractionRequest): Observable<Blob> {
     return this.apiRequestService.postForBlob({ endpoint: url_path.RAPPORT_EXTRACTION_ZINO_EXPORT_EXCEL_EP, data: JSON.stringify(request) });
+  }
+
+  exportTicketsEnErreur(request: RapportExtractionRequest): Observable<Blob> {
+    return this.apiRequestService.postForBlob({ endpoint: url_path.RAPPORT_EXTRACTION_ZINO_EXPORT_TICKETS_ERREUR_EP, data: JSON.stringify(request) });
   }
 
   exportPdf(request: RapportExtractionRequest): Observable<Blob> {
