@@ -90,6 +90,14 @@
           </div>
         </div>
         <div class="col-6 col-md-2">
+          <div class="border rounded p-2 text-center border-dark"
+               title="Tickets rejetés de façon répétée par la FNE : ils ne sont plus renvoyés à la FNE tant qu'ils ne sont pas débloqués.">
+            <div class="fs-4 fw-bold">{{ rapport.totaux.nombreTicketsBloques || 0 }}</div>
+            <div class="text-muted small">Tickets bloqués</div>
+            <div class="text-muted" style="font-size: 0.7rem">échec définitif, non renvoyés</div>
+          </div>
+        </div>
+        <div class="col-6 col-md-2">
           <div class="border rounded p-2 text-center border-info">
             <div class="fs-4 fw-bold text-info">{{ rapport.totaux.nombreFichiersRelances || 0 }}</div>
             <div class="text-muted small">Fichiers relancés avec succès</div>

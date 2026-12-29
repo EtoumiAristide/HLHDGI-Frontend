@@ -37,6 +37,7 @@ export interface RapportExtractionTotaux {
   nombreFichiersEnAttente: number;
   nombreFichiersRelances?: number;
   nombreTicketsEnErreur?: number | null;
+  nombreTicketsBloques?: number;
   nombreTicketsExtraits: number;
   nombreFacturesEnvoyees: number;
 }

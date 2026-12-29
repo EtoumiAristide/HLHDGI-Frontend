@@ -155,6 +155,12 @@ export const MENU: MenuItem[] = [
                 link: '/automatisation-zino/impression-admin-api/configuration',
                 parentId: 7,
             },
+            {
+                id: 24,
+                label: 'Échec définitif des tickets',
+                link: '/automatisation-zino/echec-definitif',
+                parentId: 7,
+            },
         ]
     },
 

@@ -6,13 +6,15 @@ import { AutomatisationZinoRoutingModule } from './automatisation-zino-routing.m
 import { ImpressionAdminApiComponent } from './impression-admin-api/impression-admin-api.component';
 import { ImpressionAdminApiConfigComponent } from './impression-admin-api/impression-admin-api-config.component';
 import { RapportExtractionZinoComponent } from './rapport/rapport-extraction-zino.component';
+import { EchecDefinitifConfigComponent } from './echec-definitif/echec-definitif-config.component';
 import { TooltipModule } from "ngx-bootstrap/tooltip";
 
 @NgModule({
   declarations: [
     RapportExtractionZinoComponent,
     ImpressionAdminApiComponent,
-    ImpressionAdminApiConfigComponent
+    ImpressionAdminApiConfigComponent,
+    EchecDefinitifConfigComponent
   ],
   imports: [
     CommonModule,
